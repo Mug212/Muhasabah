@@ -1,0 +1,97 @@
+import * as SQLite from 'expo-sqlite';
+import schema from './schema';
+
+let db: SQLite.SQLiteDatabase;
+
+const ZIKR_AR: Record<string, string> = {
+  'Morning adhkar': 'أذكار الصباح',
+  'Evening adhkar': 'أذكار المساء',
+  SubhanAllah: 'سُبْحَانَ اللّٰه',
+  Alhamdulillah: 'الْحَمْدُ لِلّٰه',
+  'Allahu Akbar': 'اللّٰهُ أَكْبَر',
+  Istighfar: 'أَسْتَغْفِرُ اللّٰه',
+  Durood: 'اللّٰهُمَّ صَلِّ وَسَلِّمْ عَلَىٰ نَبِيِّنَا مُحَمَّد',
+};
+
+export async function getDb() {
+  if (!db) {
+    db = await SQLite.openDatabaseAsync('muhasabah.db');
+    await db.execAsync(schema);
+    await migrate(db);
+    await seed(db);
+  }
+  return db;
+}
+
+async function migrate(d: SQLite.SQLiteDatabase) {
+  // v2: custom Arabic text per zikr item
+  try { await d.execAsync('ALTER TABLE zikr_item ADD COLUMN arabic TEXT'); } catch {}
+  for (const [name, ar] of Object.entries(ZIKR_AR)) {
+    await d.runAsync('UPDATE zikr_item SET arabic=? WHERE name=? AND arabic IS NULL', [ar, name]);
+  }
+}
+
+async function seed(d: SQLite.SQLiteDatabase) {
+  const row = await d.getFirstAsync<{ c: number }>('SELECT COUNT(*) c FROM zikr_item');
+  if (row && row.c > 0) return;
+
+  const zikr: [string, string, number][] = [
+    ['Morning adhkar', 'morning', 1],
+    ['Evening adhkar', 'evening', 1],
+    ['SubhanAllah', 'tasbeeh', 33],
+    ['Alhamdulillah', 'tasbeeh', 33],
+    ['Allahu Akbar', 'tasbeeh', 34],
+    ['Istighfar', 'istighfar', 100],
+    ['Durood', 'durood', 100],
+  ];
+  for (const [name, kind, target] of zikr) {
+    await d.runAsync(
+      'INSERT INTO zikr_item (name, kind, target, arabic) VALUES (?,?,?,?)',
+      [name, kind, target, ZIKR_AR[name] ?? null]
+    );
+  }
+
+  const cats: [string, string][] = [
+    ['sawaab', 'Charity'], ['sawaab', 'Quran reading'], ['sawaab', 'Helping others'],
+    ['sawaab', 'Fasting'], ['sawaab', 'Family kindness'],
+    ['gunah', 'Backbiting'], ['gunah', 'Anger'], ['gunah', 'Screen time / gaze'],
+    ['gunah', 'Missed commitments'],
+  ];
+  for (const [type, name] of cats) {
+    await d.runAsync('INSERT OR IGNORE INTO category (type, name) VALUES (?,?)', [type, name]);
+  }
+}
+
+// local date (not UTC) so late-night / early-morning logs land on the right day
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export async function setPrayer(prayer: string, status: string, date = today()) {
+  const d = await getDb();
+  await d.runAsync(
+    `INSERT INTO prayer_log (date, prayer, status, logged_at) VALUES (?,?,?,?)
+     ON CONFLICT(date, prayer) DO UPDATE SET status=excluded.status, logged_at=excluded.logged_at`,
+    [date, prayer, status, Date.now()]
+  );
+}
+
+export async function bumpZikr(itemId: number, by = 1, date = today()) {
+  const d = await getDb();
+  await d.runAsync(
+    `INSERT INTO zikr_log (item_id, date, count) VALUES (?,?,?)
+     ON CONFLICT(item_id, date) DO UPDATE SET count = count + excluded.count`,
+    [itemId, date, by]
+  );
+}
+
+export async function rangeData(start: string, end: string) {
+  const d = await getDb();
+  const q = (t: string) =>
+    d.getAllAsync<any>(`SELECT * FROM ${t} WHERE date BETWEEN ? AND ?`, [start, end]);
+  const [prayers, zikr, sawaab, gunah] = await Promise.all(
+    ['prayer_log', 'zikr_log', 'sawaab_log', 'gunah_log'].map(q)
+  );
+  return { prayers, zikr, sawaab, gunah };
+}
