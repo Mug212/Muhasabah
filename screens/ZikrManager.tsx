@@ -4,6 +4,7 @@ import {
   StatusBar, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { getDb } from '../db';
+import { useKeyboardHeight } from '../lib/useKeyboard';
 import { C } from '../lib/theme';
 
 type Item = { id: number; name: string; arabic: string | null; kind: string; target: number; archived: number };
@@ -19,6 +20,7 @@ const PRESETS = [
 ];
 
 export default function ZikrManager() {
+  const kb = useKeyboardHeight();
   const [items, setItems] = useState<Item[]>([]);
   const [edit, setEdit] = useState<Item | 'new' | null>(null);
   const [name, setName] = useState('');
@@ -98,7 +100,7 @@ export default function ZikrManager() {
       </ScrollView>
 
       <Modal visible={!!edit} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.overlay}>
+        <View style={[s.overlay, { paddingBottom: kb }]}>
           <Pressable style={{ flex: 1 }} onPress={() => setEdit(null)} />
           <ScrollView style={s.sheet} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
             <Text style={s.sheetTitle}>{edit === 'new' ? 'New zikr' : 'Edit zikr'}</Text>
@@ -142,7 +144,7 @@ export default function ZikrManager() {
             {!!err && <Text style={s.err}>{err}</Text>}
             <Pressable onPress={save} style={s.save}><Text style={s.saveT}>Save</Text></Pressable>
           </ScrollView>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );

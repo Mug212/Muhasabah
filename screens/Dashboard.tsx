@@ -6,6 +6,7 @@ import {
 import Svg, { Circle, Rect, G } from 'react-native-svg';
 import { getDb, setPrayer } from '../db';
 import { usePrivacy, mask } from '../lib/privacy';
+import { useKeyboardHeight } from '../lib/useKeyboard';
 
 // ---------- theme ----------
 const C = {
@@ -87,6 +88,7 @@ type ZikrRow = { id: number; name: string; target: number; count: number; arabic
 
 export default function Dashboard() {
   const { width } = useWindowDimensions();
+  const kb = useKeyboardHeight();
   const { discreet, toggleDiscreet } = usePrivacy();
   const [status, setStatus] = useState<Record<string, string>>({});
   const [zikr, setZikr] = useState<ZikrRow[]>([]);
@@ -359,7 +361,7 @@ export default function Dashboard() {
 
       {/* add sheet */}
       <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.overlay}>
+        <View style={[s.overlay, { paddingBottom: kb }]}>
           <Pressable style={{ flex: 1 }} onPress={() => setSheet(null)} />
           <View style={s.sheet}>
             <Text style={s.sheetTitle}>{sheet === 'sawaab' ? 'Log a good deed' : 'Note an awareness'}</Text>
@@ -383,7 +385,7 @@ export default function Dashboard() {
             )}
             <Pressable onPress={save} style={s.saveBtn}><Text style={s.saveT}>Save</Text></Pressable>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, Switch, TextInput, Modal, Share } from 'react-native';
 import { getDb } from '../db';
+import { useKeyboardHeight } from '../lib/useKeyboard';
 import { usePrivacy, hasPin, setPin, clearPin } from '../lib/privacy';
 import { getSetting, setSetting } from '../lib/settings';
 import { C } from '../lib/theme';
@@ -9,6 +10,7 @@ type Cat = { id: number; name: string };
 
 export default function Settings() {
   const { discreet, toggleDiscreet } = usePrivacy();
+  const kb = useKeyboardHeight();
   const [lockOn, setLockOn] = useState(false);
   const [bio, setBio] = useState(true);
   const [pinModal, setPinModal] = useState(false);
@@ -138,7 +140,7 @@ export default function Settings() {
       {!!msg && <View style={s.toast}><Text style={s.toastT}>{msg}</Text></View>}
 
       <Modal visible={pinModal} transparent animationType="fade" onRequestClose={() => setPinModal(false)}>
-        <View style={s.overlay}>
+        <View style={[s.overlay, { paddingBottom: kb }]}>
           <View style={s.modal}>
             <Text style={s.title}>Set a 4-digit PIN</Text>
             <TextInput value={p1} onChangeText={setP1} placeholder="PIN" placeholderTextColor={C.mute}

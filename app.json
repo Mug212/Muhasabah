@@ -21,6 +21,8 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT"
       ]
     },
@@ -42,6 +44,12 @@
       "eas": {
         "projectId": "25693b0f-872d-4340-8a2d-877ede85e4ca"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/25693b0f-872d-4340-8a2d-877ede85e4ca"
     }
   }
 }
