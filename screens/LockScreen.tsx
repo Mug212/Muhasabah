@@ -1,3 +1,4 @@
+import { OWNER_LINE } from '../lib/about';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { usePrivacy, checkPin, authenticate } from '../lib/privacy';
@@ -28,6 +29,7 @@ export default function LockScreen() {
     <View style={s.root}>
       <Text style={s.bis}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
       <Text style={s.title}>Muhasabah</Text>
+      <Text style={s.owner}>{OWNER_LINE}</Text>
       <View style={s.dots}>
         {[0, 1, 2, 3].map(i => <View key={i} style={[s.dot, pin.length > i && { backgroundColor: C.gold }]} />)}
       </View>
@@ -47,6 +49,7 @@ export default function LockScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center', gap: 14 },
   bis: { color: C.gold, fontSize: 26, writingDirection: 'rtl' },
+  owner: { color: '#C9A227', fontSize: 10, opacity: 0.8, marginTop: 2 },
   title: { color: '#fff', fontSize: 22, fontWeight: '700' },
   dots: { flexDirection: 'row', gap: 14, marginTop: 10 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: C.gold },

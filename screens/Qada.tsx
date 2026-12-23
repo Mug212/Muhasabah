@@ -5,6 +5,7 @@ import { NAMES } from '../lib/prayerTimes';
 import { getSetting, setSetting } from '../lib/settings';
 import { useKeyboardHeight } from '../lib/useKeyboard';
 import { parseKey } from '../lib/dates';
+import { tr } from '../lib/i18n';
 import { C } from '../lib/theme';
 
 const SRC: Record<string, string> = {
@@ -57,7 +58,7 @@ export default function Qada() {
   return (
     <View style={{ flex: 1, backgroundColor: C.cream }}>
       <View style={[s.header, { paddingTop: top }]}>
-        <Text style={s.h1}>Qada</Text>
+        <Text style={s.h1}>{tr("Qada")}</Text>
         <Text style={s.sub}>Make up missed prayers, one at a time</Text>
       </View>
 
@@ -82,8 +83,8 @@ export default function Qada() {
               <Pressable onPress={() => act(k, 10, 'manual')} style={s.ghost}><Text style={s.ghostT}>+10</Text></Pressable>
               <View style={{ flex: 1 }} />
               <Pressable onPress={() => act(k, -1, 'prayed')} disabled={(owed[k] ?? 0) === 0}
-                style={[s.main, (owed[k] ?? 0) === 0 && { opacity: 0.4 }]}>
-                <Text style={s.mainT}>I prayed one</Text>
+                style={[s.main, (owed[k] ?? 0) === 0 && { backgroundColor: '#ECE6D3' }]}>
+                <Text style={[s.mainT, (owed[k] ?? 0) === 0 && { color: C.mute }]}>{tr("I prayed one")}</Text>
               </Pressable>
             </View>
           </View>
@@ -109,7 +110,7 @@ export default function Qada() {
 
         {log.length > 0 && (
           <View style={s.card}>
-            <Text style={s.title}>Recent</Text>
+            <Text style={s.title}>{tr("Recent")}</Text>
             {log.map((r, i) => (
               <View key={i} style={s.logRow}>
                 <Text style={s.item}>

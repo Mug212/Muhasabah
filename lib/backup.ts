@@ -2,10 +2,10 @@ import { getDb } from '../db';
 
 export const TABLES = [
   'prayer_log', 'zikr_item', 'zikr_log', 'category', 'sawaab_log', 'gunah_log',
-  'checkin', 'qada', 'qada_log', 'setting',
+  'checkin', 'qada', 'qada_log', 'quran_read', 'adhkar_log', 'setting',
 ];
-const DELETE_ORDER = ['zikr_log', 'sawaab_log', 'gunah_log', 'prayer_log', 'checkin', 'qada_log', 'qada', 'setting', 'category', 'zikr_item'];
-const INSERT_ORDER = ['category', 'zikr_item', 'zikr_log', 'prayer_log', 'sawaab_log', 'gunah_log', 'checkin', 'qada', 'qada_log', 'setting'];
+const DELETE_ORDER = ['zikr_log', 'sawaab_log', 'gunah_log', 'prayer_log', 'checkin', 'qada_log', 'qada', 'quran_read', 'adhkar_log', 'setting', 'category', 'zikr_item'];
+const INSERT_ORDER = ['category', 'zikr_item', 'zikr_log', 'prayer_log', 'sawaab_log', 'gunah_log', 'checkin', 'qada', 'qada_log', 'quran_read', 'adhkar_log', 'setting'];
 
 export type Parsed = { data: Record<string, any[]>; counts: Record<string, number> };
 

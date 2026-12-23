@@ -1,19 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, Switch, TextInput, Modal, Share } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, Switch, TextInput, Modal, Share, Linking } from 'react-native';
 import { getDb } from '../db';
 import PrayerSettings from './PrayerSettings';
 import CheckInSettings from './CheckInSettings';
+import QuranSettings from './QuranSettings';
+import { OWNER, OWNER_LINE } from '../lib/about';
+import GuidanceSettings from './GuidanceSettings';
 import RestoreCard from './RestoreCard';
+import UpdateCard from './UpdateCard';
 import { TABLES } from '../lib/backup';
 import { useKeyboardHeight } from '../lib/useKeyboard';
 import { usePrivacy, hasPin, setPin, clearPin } from '../lib/privacy';
 import { getSetting, setSetting } from '../lib/settings';
+import { tr, LANG_LIST, useLang, changeLang } from '../lib/i18n';
 import { C } from '../lib/theme';
+import { installedVersion } from '../lib/appUpdate';
 
 type Cat = { id: number; name: string };
 
 export default function Settings() {
   const { discreet, toggleDiscreet } = usePrivacy();
+  const lang = useLang(x => x.lang);
   const kb = useKeyboardHeight();
   const [lockOn, setLockOn] = useState(false);
   const [bio, setBio] = useState(true);
@@ -84,24 +91,24 @@ export default function Settings() {
   return (
     <View style={{ flex: 1, backgroundColor: C.cream }}>
       <View style={[s.header, { paddingTop: top }]}>
-        <Text style={s.h1}>Settings</Text>
-        <Text style={s.sub}>Your data stays on this phone</Text>
+        <Text style={s.h1}>{tr("Settings")}</Text>
+        <Text style={s.sub}>{tr("Your data stays on this phone")}</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
         <View style={s.card}>
-          <Text style={s.title}>Privacy</Text>
+          <Text style={s.title}>{tr("Privacy")}</Text>
           <View style={s.row}>
-            <View style={{ flex: 1 }}><Text style={s.item}>Discreet mode</Text><Text style={s.hint}>Hides awareness and good-deed labels</Text></View>
+            <View style={{ flex: 1 }}><Text style={s.item}>{tr("Discreet mode")}</Text><Text style={s.hint}>Hides awareness and good-deed labels</Text></View>
             <Switch value={discreet} onValueChange={toggleDiscreet} trackColor={trackC} thumbColor={discreet ? C.night : '#fff'} />
           </View>
           <View style={s.row}>
-            <View style={{ flex: 1 }}><Text style={s.item}>App lock (PIN)</Text><Text style={s.hint}>Locks after 30 seconds away</Text></View>
+            <View style={{ flex: 1 }}><Text style={s.item}>{tr("App lock (PIN)")}</Text><Text style={s.hint}>Locks after 30 seconds away</Text></View>
             <Switch value={lockOn} onValueChange={onLock} trackColor={trackC} thumbColor={lockOn ? C.night : '#fff'} />
           </View>
           {lockOn && (
             <View style={s.row}>
-              <View style={{ flex: 1 }}><Text style={s.item}>Use fingerprint / face</Text></View>
+              <View style={{ flex: 1 }}><Text style={s.item}>{tr("Use fingerprint / face")}</Text></View>
               <Switch value={bio} onValueChange={v => { setBio(v); setSetting('biometric', v ? '1' : '0'); }}
                 trackColor={trackC} thumbColor={bio ? C.night : '#fff'} />
             </View>
@@ -109,7 +116,7 @@ export default function Settings() {
         </View>
 
         <View style={s.card}>
-          <Text style={s.title}>Categories</Text>
+          <Text style={s.title}>{tr("Categories")}</Text>
           <View style={s.seg}>
             {([['sawaab', 'Good deeds'], ['gunah', 'Awareness']] as const).map(([k, l]) => (
               <Pressable key={k} onPress={() => setCatType(k)} style={[s.segBtn, catType === k && { backgroundColor: C.night }]}>
@@ -128,14 +135,14 @@ export default function Settings() {
           <View style={s.row}>
             <TextInput value={newCat} onChangeText={setNewCat} placeholder="New category"
               placeholderTextColor={C.mute} style={[s.input, { flex: 1 }]} onSubmitEditing={addCat} />
-            <Pressable onPress={addCat} style={s.addBtn}><Text style={s.addT}>Add</Text></Pressable>
+            <Pressable onPress={addCat} style={s.addBtn}><Text style={s.addT}>{tr("Add")}</Text></Pressable>
           </View>
         </View>
 
         <View style={s.card}>
-          <Text style={s.title}>Backup</Text>
+          <Text style={s.title}>{tr("Backup")}</Text>
           <Text style={s.hint}>Exports everything, including private entries. Save it somewhere only you can open.</Text>
-          <Pressable onPress={backup} style={s.btn}><Text style={s.btnT}>Export backup</Text></Pressable>
+          <Pressable onPress={backup} style={s.btn}><Text style={s.btnT}>{tr("Export backup")}</Text></Pressable>
         </View>
 
         <RestoreCard />
@@ -143,8 +150,27 @@ export default function Settings() {
         <PrayerSettings />
 
         <CheckInSettings />
+        <QuranSettings />
+        <GuidanceSettings />
 
-        <Text style={s.foot}>Muhasabah · v0.5</Text>
+        <View style={s.langCard}>
+          <Text style={s.langT}>{tr('Language')}</Text>
+          <Text style={s.langH}>{tr('Choose app language')}</Text>
+          <View style={s.langRow}>
+            {LANG_LIST.map(l => (
+              <Pressable key={l.code} onPress={() => changeLang(l.code)} style={[s.langChip, lang === l.code && s.langOn]}>
+                <Text style={[s.langChipT, lang === l.code && { color: C.gold }]}>{l.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        <UpdateCard />
+
+        <View style={s.about}>
+          <Text style={s.aboutT}>Muhasabah  ·  v{installedVersion()}</Text>
+          <Text style={s.aboutS}>{OWNER_LINE}</Text>
+          <Text style={[s.aboutS, { color: C.night }]} onPress={() => Linking.openURL(`mailto:${OWNER.email}`)}>{OWNER.email}</Text>
+        </View>
       </ScrollView>
 
       {!!msg && <View style={s.toast}><Text style={s.toastT}>{msg}</Text></View>}
@@ -160,9 +186,9 @@ export default function Settings() {
             {!!err && <Text style={s.err}>{err}</Text>}
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Pressable onPress={() => setPinModal(false)} style={[s.btn, { backgroundColor: C.goldSoft, flex: 1 }]}>
-                <Text style={[s.btnT, { color: C.night }]}>Cancel</Text>
+                <Text style={[s.btnT, { color: C.night }]}>{tr("Cancel")}</Text>
               </Pressable>
-              <Pressable onPress={savePin} style={[s.btn, { flex: 1 }]}><Text style={s.btnT}>Save</Text></Pressable>
+              <Pressable onPress={savePin} style={[s.btn, { flex: 1 }]}><Text style={s.btnT}>{tr("Save")}</Text></Pressable>
             </View>
           </View>
         </View>
@@ -172,6 +198,13 @@ export default function Settings() {
 }
 
 const s = StyleSheet.create({
+  langCard: { backgroundColor: C.card, borderRadius: 20, padding: 16, gap: 8, borderWidth: 1, borderColor: C.line },
+  langT: { fontSize: 16, fontWeight: '700', color: C.ink },
+  langH: { fontSize: 12, color: C.mute },
+  langRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  langChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 16, backgroundColor: C.goldSoft },
+  langOn: { backgroundColor: C.night },
+  langChipT: { color: C.night, fontSize: 14, fontWeight: '600' },
   header: { backgroundColor: C.night, paddingHorizontal: 20, paddingBottom: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   h1: { color: '#fff', fontSize: 24, fontWeight: '700' },
   sub: { color: C.goldSoft, fontSize: 12, marginTop: 2 },
@@ -192,6 +225,9 @@ const s = StyleSheet.create({
   addT: { color: C.night, fontWeight: '700' },
   btn: { backgroundColor: C.night, borderRadius: 16, paddingVertical: 13, alignItems: 'center' },
   btnT: { color: C.gold, fontWeight: '700', fontSize: 14 },
+  about: { alignItems: 'center', gap: 2, paddingVertical: 8 },
+  aboutT: { color: C.mute, fontSize: 12, fontWeight: '600' },
+  aboutS: { color: C.mute, fontSize: 11 },
   foot: { textAlign: 'center', color: C.mute, fontSize: 12, marginTop: 6 },
   toast: { position: 'absolute', bottom: 20, left: 24, right: 24, backgroundColor: C.night, borderRadius: 16, padding: 14 },
   toastT: { color: C.goldSoft, textAlign: 'center', fontSize: 13 },

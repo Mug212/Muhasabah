@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { usePrayerTimes } from '../lib/usePrayerTimes';
 import { KEYS, NAMES, fmtTime, nextOf } from '../lib/prayerTimes';
 import { dateKey } from '../lib/dates';
@@ -27,7 +27,9 @@ export default function NextPrayerCard({ pt }: { pt: PT }) {
                 ? 'Allow location to get accurate prayer times. It stays on your phone.'
                 : 'Could not get your location. Check that GPS is on and try again.'}
             </Text>
-            <Pressable onPress={() => pt.locate(true)} style={s.btn}><Text style={s.btnT}>Allow location</Text></Pressable>
+            <Pressable onPress={() => (pt.blocked ? Linking.openSettings() : pt.locate(true))} style={s.btn}>
+              <Text style={s.btnT}>{pt.blocked ? 'Open settings' : 'Allow location'}</Text>
+            </Pressable>
           </>
         )}
       </View>
@@ -44,11 +46,14 @@ export default function NextPrayerCard({ pt }: { pt: PT }) {
   return (
     <View style={s.card}>
       <View style={s.top}>
-        <View>
-          <Text style={s.label}>Next prayer{pt.place ? `  ·  ${pt.place}` : ''}</Text>
-          <Text style={s.name}>{name(next.key)}  <Text style={s.ar}>{NAMES[next.key].ar}</Text></Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Pressable onPress={() => pt.locate(true)} style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={[s.label, { flexShrink: 1 }]} numberOfLines={1}>Next prayer{pt.place ? `  ·  ${pt.place}` : ''}</Text>
+            <Text style={[s.label, { marginLeft: 6 }]}>{pt.busy ? 'updating…' : '↻'}</Text>
+          </Pressable>
+          <Text style={s.name} numberOfLines={1}>{name(next.key)}  <Text style={s.ar}>{NAMES[next.key].ar}</Text></Text>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
+        <View style={{ alignItems: 'flex-end', flexShrink: 0, marginLeft: 12 }}>
           <Text style={s.time}>{fmtTime(next.time)}</Text>
           <Text style={s.left}>in {left}</Text>
         </View>

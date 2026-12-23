@@ -3,6 +3,7 @@ import { View, Text, Pressable, ScrollView, StyleSheet, Modal, TextInput } from 
 import { useUI } from '../lib/ui';
 import { usePrivacy, mask } from '../lib/privacy';
 import { useKeyboardHeight } from '../lib/useKeyboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getCheckIn, saveCheckIn, glance, RATINGS } from '../lib/checkin';
 import { dateKey } from '../lib/dates';
 import { C } from '../lib/theme';
@@ -11,6 +12,7 @@ export default function CheckIn() {
   const { checkInOpen, closeCheckIn, bump } = useUI();
   const { discreet } = usePrivacy();
   const kb = useKeyboardHeight();
+  const bottom = useSafeAreaInsets().bottom;
   const [rating, setRating] = useState<number | null>(null);
   const [well, setWell] = useState('');
   const [improve, setImprove] = useState('');
@@ -51,7 +53,7 @@ export default function CheckIn() {
     <Modal visible={checkInOpen} transparent animationType="slide" onRequestClose={closeCheckIn}>
       <View style={[s.overlay, { paddingBottom: kb }]}>
         <Pressable style={{ flex: 1 }} onPress={closeCheckIn} />
-        <View style={s.sheet}>
+        <View style={[s.sheet, { paddingBottom: 20 + (kb ? 0 : bottom) }]}>
           <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 12 }} keyboardShouldPersistTaps="handled">
             <View style={s.head}>
               <View>

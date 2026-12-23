@@ -35,6 +35,12 @@ async function migrate(d: SQLite.SQLiteDatabase) {
     CREATE TABLE IF NOT EXISTS qada_log (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL,
       prayer TEXT NOT NULL, delta INTEGER NOT NULL, source TEXT NOT NULL, at INTEGER NOT NULL);
     INSERT OR IGNORE INTO qada (prayer, owed) VALUES ('fajr',0),('dhuhr',0),('asr',0),('maghrib',0),('isha',0);`);
+  // v5: Qur'an reader progress (one row per ayah read, with the time) and per-dhikr morning/evening counts
+  await d.execAsync(`
+    CREATE TABLE IF NOT EXISTS quran_read (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL,
+      surah INTEGER NOT NULL, ayah INTEGER NOT NULL, read_at INTEGER NOT NULL, UNIQUE (date, surah, ayah));
+    CREATE TABLE IF NOT EXISTS adhkar_log (date TEXT NOT NULL, period TEXT NOT NULL, item_id INTEGER NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (date, period, item_id));`);
   for (const [name, ar] of Object.entries(ZIKR_AR)) {
     await d.runAsync('UPDATE zikr_item SET arabic=? WHERE name=? AND arabic IS NULL', [ar, name]);
   }

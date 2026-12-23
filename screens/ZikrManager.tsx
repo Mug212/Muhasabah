@@ -5,7 +5,10 @@ import {
 } from 'react-native';
 import { getDb } from '../db';
 import { useKeyboardHeight } from '../lib/useKeyboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../lib/theme';
+import { tr } from '../lib/i18n';
+import { arabicize } from '../lib/arabicize';
 
 type Item = { id: number; name: string; arabic: string | null; kind: string; target: number; archived: number };
 
@@ -21,6 +24,7 @@ const PRESETS = [
 
 export default function ZikrManager() {
   const kb = useKeyboardHeight();
+  const bottom = useSafeAreaInsets().bottom;
   const [items, setItems] = useState<Item[]>([]);
   const [edit, setEdit] = useState<Item | 'new' | null>(null);
   const [name, setName] = useState('');
@@ -28,6 +32,7 @@ export default function ZikrManager() {
   const [target, setTarget] = useState('33');
   const [kind, setKind] = useState('custom');
   const [err, setErr] = useState('');
+  const [arEdited, setArEdited] = useState(false);   // once you type Arabic yourself, it is left alone
 
   const load = useCallback(async () => {
     const db = await getDb();
@@ -38,8 +43,8 @@ export default function ZikrManager() {
 
   const openEdit = (it: Item | 'new') => {
     setErr('');
-    if (it === 'new') { setName(''); setArabic(''); setTarget('33'); setKind('custom'); }
-    else { setName(it.name); setArabic(it.arabic ?? ''); setTarget(String(it.target)); setKind(it.kind); }
+    if (it === 'new') { setName(''); setArabic(''); setTarget('33'); setKind('custom'); setArEdited(false); }
+    else { setName(it.name); setArabic(it.arabic ?? ''); setTarget(String(it.target)); setKind(it.kind); setArEdited(!!it.arabic); }
     setEdit(it);
   };
 
@@ -86,7 +91,7 @@ export default function ZikrManager() {
     <View style={{ flex: 1, backgroundColor: C.cream }}>
       <View style={[s.header, { paddingTop: top }]}>
         <View style={{ flex: 1 }}>
-          <Text style={s.h1}>My Zikr</Text>
+          <Text style={s.h1}>{tr("My Zikr")}</Text>
           <Text style={s.sub}>Choose what you want to count each day</Text>
         </View>
         <Pressable onPress={() => openEdit('new')} style={s.newBtn}><Text style={s.newT}>+ New</Text></Pressable>
@@ -95,23 +100,23 @@ export default function ZikrManager() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 40 }}>
         {active.map(it => <Row key={it.id} it={it} />)}
         {active.length === 0 && <Text style={s.empty}>No active zikr. Tap + New to add one.</Text>}
-        {archived.length > 0 && <Text style={s.section}>Archived</Text>}
+        {archived.length > 0 && <Text style={s.section}>{tr("Archived")}</Text>}
         {archived.map(it => <Row key={it.id} it={it} />)}
       </ScrollView>
 
       <Modal visible={!!edit} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
         <View style={[s.overlay, { paddingBottom: kb }]}>
           <Pressable style={{ flex: 1 }} onPress={() => setEdit(null)} />
-          <ScrollView style={s.sheet} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
+          <ScrollView style={[s.sheet, { paddingBottom: 20 + (kb ? 0 : bottom) }]} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
             <Text style={s.sheetTitle}>{edit === 'new' ? 'New zikr' : 'Edit zikr'}</Text>
 
             {edit === 'new' && (
               <>
-                <Text style={s.label}>Quick picks</Text>
+                <Text style={s.label}>{tr("Quick picks")}</Text>
                 <View style={s.chips}>
                   {PRESETS.map(p => (
                     <Pressable key={p.name} style={s.chip}
-                      onPress={() => { setName(p.name); setArabic(p.arabic); setTarget(String(p.target)); }}>
+                      onPress={() => { setName(p.name); setArabic(p.arabic); setArEdited(true); setTarget(String(p.target)); }}>
                       <Text style={s.chipT}>{p.name}</Text>
                     </Pressable>
                   ))}
@@ -119,15 +124,21 @@ export default function ZikrManager() {
               </>
             )}
 
-            <Text style={s.label}>Name</Text>
-            <TextInput value={name} onChangeText={setName} placeholder="e.g. La ilaha illallah"
+            <Text style={s.label}>{tr("Name")}</Text>
+            <TextInput value={name} onChangeText={t => { setName(t); if (!arEdited) setArabic(arabicize(t)); }} placeholder="e.g. La ilaha illallah"
               placeholderTextColor={C.mute} style={s.input} />
 
-            <Text style={s.label}>Arabic (optional)</Text>
-            <TextInput value={arabic} onChangeText={setArabic} placeholder="اكتب هنا"
+            <Text style={s.label}>Arabic (fills in by itself from the name)</Text>
+            <TextInput value={arabic} onChangeText={t => { setArabic(t); setArEdited(true); }} placeholder="اكتب هنا"
               placeholderTextColor={C.mute} style={[s.input, s.arInput]} multiline />
 
-            <Text style={s.label}>Daily target</Text>
+            <Text style={s.hint}>
+              Known zikr come out fully written. Other words are a best guess from the letters, so please check them.
+              {arEdited && name.trim() ? '  ' : ''}
+              {arEdited && name.trim() ? <Text style={s.redo} onPress={() => { setArabic(arabicize(name)); setArEdited(false); }}>Fill again from the name</Text> : null}
+            </Text>
+
+            <Text style={s.label}>{tr("Daily target")}</Text>
             <TextInput value={target} onChangeText={setTarget} keyboardType="number-pad"
               style={s.input} />
 
@@ -142,7 +153,7 @@ export default function ZikrManager() {
             </View>
 
             {!!err && <Text style={s.err}>{err}</Text>}
-            <Pressable onPress={save} style={s.save}><Text style={s.saveT}>Save</Text></Pressable>
+            <Pressable onPress={save} style={s.save}><Text style={s.saveT}>{tr("Save")}</Text></Pressable>
           </ScrollView>
         </View>
       </Modal>
@@ -174,6 +185,8 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' },
   chipT: { fontSize: 12, color: C.ink },
+  hint: { fontSize: 11, color: C.mute, lineHeight: 16, marginTop: -4 },
+  redo: { color: C.night, fontWeight: '700', textDecorationLine: 'underline' },
   err: { color: '#8A5A00', fontSize: 13 },
   save: { backgroundColor: C.night, borderRadius: 16, paddingVertical: 14, alignItems: 'center', marginTop: 4, marginBottom: 10 },
   saveT: { color: C.gold, fontWeight: '700', fontSize: 15 },

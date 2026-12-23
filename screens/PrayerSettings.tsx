@@ -1,16 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Switch, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Switch, StyleSheet, Linking } from 'react-native';
 import { getSetting, setSetting } from '../lib/settings';
 import { usePrayerTimes } from '../lib/usePrayerTimes';
+import { usePrayerStore } from '../lib/prayerStore';
 import { KEYS, NAMES, METHODS, fmtTime } from '../lib/prayerTimes';
 import { testAlert, askNotifPermission } from '../lib/prayerNotify';
+import { testAskNotification, setupNotificationActions } from '../lib/notifActions';
+import { bgStatus } from '../lib/notifTask';
+import { tr } from '../lib/i18n';
 import { C } from '../lib/theme';
 
 export default function PrayerSettings() {
   const pt = usePrayerTimes();
   const [alerts, setAlerts] = useState<Record<string, boolean>>({});
   const [before, setBefore] = useState(false);
+  const [ask, setAsk] = useState(true);
+  const [askMin, setAskMin] = useState(30);
+  const [openApp, setOpenApp] = useState(true);
+  const [bg, setBg] = useState<{ ready: boolean; last: number | null; err: string } | null>(null);
+  const refreshBg = () => bgStatus().then(setBg).catch(() => {});
   const [msg, setMsg] = useState('');
+  const [locMsg, setLocMsg] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -18,10 +28,27 @@ export default function PrayerSettings() {
       for (const k of KEYS) a[k] = (await getSetting(`pt_alert_${k}`, '1')) === '1';
       setAlerts(a);
       setBefore((await getSetting('pt_before', '0')) === '1');
+      setAsk((await getSetting('pt_ask', '1')) === '1');
+      setAskMin(parseInt(await getSetting('pt_ask_min', '30'), 10) || 30);
+      setOpenApp((await getSetting('notif_open', '1')) === '1');
+      refreshBg();
     })();
   }, []);
 
   const say = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 3500); };
+  const refresh = async () => {
+    setLocMsg('');
+    const r = await pt.locate(true);
+    const t =
+      r === 'ok' ? `Location updated: ${usePrayerStore.getState().place}`
+      : r === 'denied' ? 'Location permission is needed. Tap Refresh and choose Allow.'
+      : r === 'blocked' ? 'Location is blocked for this app. Opening settings so you can allow it.'
+      : r === 'gps_off' ? "Turn on your phone's location (GPS), then tap Refresh again."
+      : "Couldn't get your location. Try again with GPS on, or near a window.";
+    setLocMsg(t);
+    setTimeout(() => setLocMsg(''), 6000);
+    if (r === 'blocked') Linking.openSettings();
+  };
   const setMethod = async (m: string) => { await setSetting('pt_method', m); pt.reload(); };
   const setMadhab = async (m: string) => { await setSetting('pt_madhab', m); pt.reload(); };
   const toggle = async (k: string, v: boolean) => {
@@ -33,6 +60,31 @@ export default function PrayerSettings() {
     setBefore(v);
     await setSetting('pt_before', v ? '1' : '0');
     pt.reschedule();
+  };
+  const toggleOpen = async (v: boolean) => {
+    setOpenApp(v);
+    await setSetting('notif_open', v ? '1' : '0');
+    await setupNotificationActions();
+    say(v ? 'Buttons will open the app and save your answer.' : 'Buttons will work quietly. Use the test to check.');
+  };
+  const toggleAsk = async (v: boolean) => {
+    setAsk(v);
+    await setSetting('pt_ask', v ? '1' : '0');
+    pt.reschedule();
+  };
+  const pickMin = async (m: number) => {
+    setAskMin(m);
+    await setSetting('pt_ask_min', String(m));
+    pt.reschedule();
+  };
+  const testAsk = async () => {
+    if (!(await askNotifPermission())) return say('Allow notifications for Muhasabah in your phone settings.');
+    try {
+      await testAskNotification();
+      say('Test question in 10 seconds. Pull the notification down and tap a button.');
+    } catch {
+      say('Notification buttons only work in the installed app, not in Expo Go.');
+    }
   };
   const test = async () => {
     if (!(await askNotifPermission())) return say('Allow notifications for Muhasabah in your phone settings.');
@@ -54,8 +106,11 @@ export default function PrayerSettings() {
           <Text style={s.item}>{pt.place || (pt.status === 'ok' ? 'Location saved' : 'Location not set')}</Text>
           <Text style={s.hint}>Updates automatically when you open the app</Text>
         </View>
-        <Pressable onPress={() => pt.locate(true)} style={s.small}><Text style={s.smallT}>Refresh</Text></Pressable>
+        <Pressable onPress={refresh} disabled={pt.busy} style={[s.small, pt.busy && { opacity: 0.6 }]}>
+          <Text style={s.smallT}>{pt.busy ? 'Updating…' : 'Refresh'}</Text>
+        </Pressable>
       </View>
+      {!!locMsg && <Text style={s.msg}>{locMsg}</Text>}
 
       <Text style={s.label}>Calculation method</Text>
       <View style={s.chips}>
@@ -96,6 +151,41 @@ export default function PrayerSettings() {
         <Switch value={before} onValueChange={toggleBefore} trackColor={track} thumbColor={before ? C.night : '#fff'} />
       </View>
 
+      <View style={s.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.item}>Ask "Did you pray?"</Text>
+          <Text style={{ fontSize: 12, color: C.mute }}>A notification with Yes, No and Remind in 15 min buttons.</Text>
+        </View>
+        <Switch value={ask} onValueChange={toggleAsk} trackColor={track} thumbColor={ask ? C.night : '#fff'} />
+      </View>
+      {ask && (
+        <View style={s.chips}>
+          {[15, 30, 45, 60].map(m => (
+            <Pressable key={m} onPress={() => pickMin(m)} style={[s.chip, askMin === m && s.chipOn]}>
+              <Text style={[s.chipT, askMin === m && { color: '#fff' }]}>{m} min after</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      <View style={s.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.item}>{tr("Open the app when I tap a button")}</Text>
+          <Text style={{ fontSize: 12, color: C.mute }}>
+            On: always works, the app opens for a moment. Off: works without opening, if your phone allows it.
+          </Text>
+        </View>
+        <Switch value={openApp} onValueChange={toggleOpen} trackColor={track} thumbColor={openApp ? C.night : '#fff'} />
+      </View>
+      {!openApp && bg && (
+        <Text style={{ fontSize: 12, color: bg.ready ? C.night : '#8A5A00' }} onPress={refreshBg}>
+          {bg.ready ? 'Quiet buttons are set up.' : 'Quiet buttons are not set up in this build. Keep the switch above on.'}
+          {bg.last ? `  Last quiet tap: ${new Date(bg.last).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.` : '  No quiet tap yet.'}
+          {bg.err ? `  Error: ${bg.err}` : ''}
+        </Text>
+      )}
+
+      <Pressable onPress={testAsk} style={s.btn}><Text style={s.btnT}>Test the Yes / No buttons</Text></Pressable>
       <Pressable onPress={test} style={s.btn}><Text style={s.btnT}>Send a test alert</Text></Pressable>
       {!!msg && <Text style={s.msg}>{msg}</Text>}
     </View>

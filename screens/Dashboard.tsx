@@ -7,10 +7,19 @@ import Svg, { Circle, Rect, G } from 'react-native-svg';
 import { getDb, setPrayer } from '../db';
 import { usePrivacy, mask } from '../lib/privacy';
 import { useKeyboardHeight } from '../lib/useKeyboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePrayerTimes } from '../lib/usePrayerTimes';
-import { fmtTime, Key } from '../lib/prayerTimes';
+import { fmtTime, Key, compute } from '../lib/prayerTimes';
 import NextPrayerCard from './NextPrayerCard';
 import CheckInCard from './CheckInCard';
+import QuranCard from './QuranCard';
+import AdhkarCard from './AdhkarCard';
+import GuidanceCard from './GuidanceCard';
+import { Guide, guideFor, guideForPrayer } from '../lib/guidance';
+import { getSetting } from '../lib/settings';
+import { useUI } from '../lib/ui';
+import { cancelPrayerPending } from '../lib/notifActions';
+import { tr } from '../lib/i18n';
 import { syncQadaOnStatus } from '../lib/qada';
 
 // ---------- theme ----------
@@ -94,6 +103,7 @@ type ZikrRow = { id: number; name: string; target: number; count: number; arabic
 export default function Dashboard() {
   const { width } = useWindowDimensions();
   const kb = useKeyboardHeight();
+  const bottom = useSafeAreaInsets().bottom;
   const pt = usePrayerTimes();
   const { discreet, toggleDiscreet } = usePrivacy();
   const [status, setStatus] = useState<Record<string, string>>({});
@@ -112,11 +122,35 @@ export default function Dashboard() {
   const [istighfar, setIstighfar] = useState(false);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2600); };
+  const uiVersion = useUI(u => u.version);
+  const [guide, setGuide] = useState<{ g: Guide; msg?: string } | null>(null);
+  const showGuide = async (g: Guide | null, msg?: string) => {
+    if (g && (await getSetting('guide_on', '1')) === '1') { setToast(''); setGuide({ g, msg }); }
+  };
+
+  // re-checks the time lock every 30s so a prayer unlocks while the app is open
+  const [nowMs, setNowMs] = useState(Date.now());
+  // A prayer stays open from its start until the next Fajr. So between midnight and Fajr
+  // you are still logging yesterday's prayers.
+  const prevDay = !!pt.today && nowMs < (pt.today as any).fajr.getTime();
+  const pDate = prevDay ? dateKey(new Date(nowMs - 86400000)) : dateKey();
+  const pDateRef = React.useRef(pDate);
+  pDateRef.current = pDate;
+  const [later, setLater] = useState<Record<string, number>>({});
+  const [askOn, setAskOn] = useState(true);
+  const [askMin, setAskMin] = useState(30);
+  useEffect(() => {
+    (async () => {
+      setAskOn((await getSetting('pt_ask', '1')) === '1');
+      setAskMin(parseInt(await getSetting('pt_ask_min', '30'), 10) || 30);
+    })();
+  }, [uiVersion]);
+  useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   const load = useCallback(async () => {
     const db = await getDb();
     const d = dateKey();
-    const p = await db.getAllAsync<any>('SELECT prayer,status FROM prayer_log WHERE date=?', [d]);
+    const p = await db.getAllAsync<any>('SELECT prayer,status FROM prayer_log WHERE date=?', [pDateRef.current]);
     setStatus(Object.fromEntries(p.map(r => [r.prayer, r.status])));
     setZikr(await db.getAllAsync<ZikrRow>(
       `SELECT i.id,i.name,i.target,i.arabic,COALESCE(l.count,0) count FROM zikr_item i
@@ -145,20 +179,31 @@ export default function Dashboard() {
     }
     setStreak(st);
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, uiVersion, pDate]);
 
   // prayers
   const choose = async (p: string, st: string) => {
     const prev = status[p];
+    let prayMsg: string | undefined;
+    // a prayer can't be logged before its time starts
+    const startAt = prevDay ? undefined : pt.today?.[p as Key];
+    if (st !== 'clear' && startAt && Date.now() < startAt.getTime()) {
+      say(`${p[0].toUpperCase() + p.slice(1)} hasn't started yet. It opens at ${fmtTime(startAt)}.`);
+      setOpen(null);
+      return;
+    }
     if (st === 'clear') {
       const db = await getDb();
-      await db.runAsync('DELETE FROM prayer_log WHERE date=? AND prayer=?', [dateKey(), p]);
+      await db.runAsync('DELETE FROM prayer_log WHERE date=? AND prayer=?', [pDate, p]);
     } else {
-      await setPrayer(p, st, dateKey());
+      await setPrayer(p, st, pDate);
       if (st === 'missed') say('Qada is always possible. Pray it when you can.');
       if (st === 'jamaah') say("Jama'ah carries extra reward.");
+      prayMsg = st === 'missed' ? 'Qada is always possible. Pray it when you can.' : st === 'jamaah' ? "Jama'ah carries extra reward." : undefined;
     }
     await syncQadaOnStatus(prev, st, p);
+    if (st !== 'clear') showGuide(guideForPrayer(st), prayMsg);
+    cancelPrayerPending(pDate, p).catch(() => {});
     setOpen(null);
     load();
   };
@@ -199,15 +244,36 @@ export default function Dashboard() {
         'INSERT INTO sawaab_log (date,category_id,title,note,logged_at) VALUES (?,?,?,?,?)',
         [dateKey(), cat, note.trim() || catName || 'Good deed', note.trim() || null, Date.now()]);
       say("Masha'Allah. May it be accepted.");
+      showGuide(guideFor('sawaab', catName), "Masha'Allah. May it be accepted.");
     } else {
       await db.runAsync(
         'INSERT INTO gunah_log (date,category_id,note,istighfar_made,logged_at) VALUES (?,?,?,?,?)',
         [dateKey(), cat, note.trim() || null, istighfar ? 1 : 0, Date.now()]);
       say(istighfar ? 'May Allah accept your tawbah.' : 'Tawbah is always open. Say istighfar when ready.');
+      showGuide(guideFor('gunah', catName), istighfar ? 'May Allah accept your tawbah.' : 'Tawbah is always open. Say istighfar when ready.');
     }
     setSheet(null);
     load();
   };
+
+  // the prayer whose window is open now, not logged yet, and past the "ask" delay
+  const due = (() => {
+    if (!askOn || !pt.today || !pt.tomorrow) return null;
+    const t: any = pt.today;
+    if (prevDay) {
+      if (!pt.coords || status.isha || later.isha > nowMs) return null;
+      const y = compute(pt.coords, new Date(nowMs - 86400000), pt.cfg);
+      return nowMs >= y.isha.getTime() + askMin * 60000 ? 'isha' : null;
+    }
+    const wins: [string, Date, Date][] = [
+      ['fajr', t.fajr, t.sunrise], ['dhuhr', t.dhuhr, t.asr], ['asr', t.asr, t.maghrib],
+      ['maghrib', t.maghrib, t.isha], ['isha', t.isha, (pt.tomorrow as any).fajr],
+    ];
+    for (const [k, a, b] of wins) {
+      if (nowMs >= a.getTime() + askMin * 60000 && nowMs < b.getTime() && !status[k] && !(later[k] > nowMs)) return k;
+    }
+    return null;
+  })();
 
   // derived
   const prayersDone = PRAYERS.filter(p => DONE.includes(status[p.key])).length;
@@ -227,7 +293,7 @@ export default function Dashboard() {
           <Stars w={width} h={320} />
           <View style={s.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={s.hi}>Assalamu alaikum</Text>
+              <Text style={s.hi}>{tr("Assalamu alaikum")}</Text>
               <Pressable onPress={() => setHijri(h => !h)}>
                 <Text style={s.date}>{dateStr}  ⇄</Text>
               </Pressable>
@@ -243,7 +309,7 @@ export default function Dashboard() {
               <Text style={s.ringT}>{Math.round(pct * 100)}%</Text>
             </View>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={s.heroTitle}>Today's progress</Text>
+              <Text style={s.heroTitle}>{tr("Today's progress")}</Text>
               <Text style={s.heroSub}>{prayersDone}/5 prayers  ·  {zikrDone}/{zikr.length} zikr done</Text>
               <Text style={s.streak}>✦ {streak}-day prayer streak</Text>
             </View>
@@ -253,7 +319,25 @@ export default function Dashboard() {
         <View style={s.body}>
           <NextPrayerCard pt={pt} />
 
+          {due && (
+            <View style={s.ask}>
+              <Text style={s.askQ}>Did you pray {PRAYERS.find(p => p.key === due)?.en}?</Text>
+              <View style={s.askRow}>
+                <Pressable onPress={() => choose(due, 'on_time')} style={[s.askBtn, { backgroundColor: C.night }]}>
+                  <Text style={[s.askT, { color: C.gold }]}>{tr("Yes")}</Text>
+                </Pressable>
+                <Pressable onPress={() => choose(due, 'missed')} style={[s.askBtn, { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }]}>
+                  <Text style={[s.askT, { color: C.ink }]}>{tr("No")}</Text>
+                </Pressable>
+                <Pressable onPress={() => setLater(l => ({ ...l, [due]: Date.now() + 15 * 60000 }))} style={[s.askBtn, { backgroundColor: C.goldSoft }]}>
+                  <Text style={[s.askT, { color: C.night }]}>{tr("Later")}</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+
           <CheckInCard />
+          <QuranCard />
 
           {/* ayah */}
           <View style={s.ayah}>
@@ -264,7 +348,7 @@ export default function Dashboard() {
 
           {/* week */}
           <View style={s.card}>
-            <Text style={s.title}>This week</Text>
+            <Text style={s.title}>{tr("This week")}</Text>
             <View style={s.rowBetween}>
               {week.map((d, i) => (
                 <View key={d.key} style={{ alignItems: 'center', gap: 6 }}>
@@ -283,34 +367,37 @@ export default function Dashboard() {
           {/* prayers */}
           <View style={s.card}>
             <View style={s.rowBetween}>
-              <Text style={s.title}>Salah</Text>
+              <Text style={s.title}>{tr("Salah")}</Text>
               <Text style={s.titleAr}>الصلاة</Text>
             </View>
             {PRAYERS.map(p => {
               const st = status[p.key];
               const meta = STATUS.find(x => x.key === st);
               const isOpen = open === p.key;
+              const startAt = prevDay ? undefined : pt.today?.[p.key as Key];
+              const locked = !!startAt && nowMs < startAt.getTime();
               return (
                 <View key={p.key} style={s.pRow}>
                   <Pressable onPress={() => setOpen(isOpen ? null : p.key)} style={s.pHead}>
                     <View style={[s.dot, { backgroundColor: meta?.color ?? C.line }]} />
                     <View style={{ flex: 1 }}>
                       <Text style={s.pEn}>{p.en}</Text>
-                      <Text style={s.pSub}>{pt.today ? `${fmtTime(pt.today[p.key as Key])}  ·  ` : ''}{meta?.label ?? 'Tap to log'}</Text>
+                      <Text style={s.pSub}>{pt.today ? `${fmtTime(pt.today[p.key as Key])}  ·  ` : ''}{meta?.label ?? (locked ? 'Not yet' : 'Tap to log')}</Text>
                     </View>
                     <Text style={s.pAr}>{p.ar}</Text>
                     <Text style={s.chev}>{isOpen ? '▴' : '▾'}</Text>
                   </Pressable>
                   {isOpen && (
                     <View style={s.opts}>
+                      {locked && <Text style={s.lockNote}>Opens at {fmtTime(startAt!)}. You can log it then.</Text>}
                       {STATUS.map(o => (
                         <Pressable key={o.key} onPress={() => choose(p.key, o.key)}
-                          style={[s.opt, st === o.key && { backgroundColor: o.color, borderColor: o.color }]}>
+                          style={[s.opt, locked && { opacity: 0.4 }, st === o.key && { backgroundColor: o.color, borderColor: o.color }]}>
                           <Text style={s.optT}>{o.label}</Text>
                         </Pressable>
                       ))}
                       <Pressable onPress={() => choose(p.key, 'clear')} style={s.optClear}>
-                        <Text style={s.clearT}>Clear</Text>
+                        <Text style={s.clearT}>{tr("Clear")}</Text>
                       </Pressable>
                     </View>
                   )}
@@ -322,10 +409,13 @@ export default function Dashboard() {
           {/* zikr */}
           <View style={s.card}>
             <View style={s.rowBetween}>
-              <Text style={s.title}>Zikr</Text>
+              <Text style={s.title}>{tr("Zikr")}</Text>
               <Text style={s.titleAr}>الذكر</Text>
             </View>
             {zikr.map(z => {
+              if (z.name === 'Morning adhkar' || z.name === 'Evening adhkar') {
+                return <AdhkarCard key={z.id} period={z.name === 'Morning adhkar' ? 'morning' : 'evening'} zikrId={z.id} onChange={load} />;
+              }
               const done = z.count >= z.target;
               return (
                 <View key={z.id} style={s.zCard}>
@@ -369,13 +459,14 @@ export default function Dashboard() {
         </View>
       </ScrollView>
 
-      {!!toast && <View style={s.toast}><Text style={s.toastT}>{toast}</Text></View>}
+      <GuidanceCard guide={guide?.g ?? null} message={guide?.msg} onClose={() => setGuide(null)} />
+      {!!toast && !guide && <View style={s.toast}><Text style={s.toastT}>{toast}</Text></View>}
 
       {/* add sheet */}
       <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
         <View style={[s.overlay, { paddingBottom: kb }]}>
           <Pressable style={{ flex: 1 }} onPress={() => setSheet(null)} />
-          <View style={s.sheet}>
+          <View style={[s.sheet, { paddingBottom: 20 + (kb ? 0 : bottom) }]}>
             <Text style={s.sheetTitle}>{sheet === 'sawaab' ? 'Log a good deed' : 'Note an awareness'}</Text>
             {sheet === 'gunah' && <Text style={s.sheetSub}>Private. Only you can see this.</Text>}
             <View style={s.chips}>
@@ -386,7 +477,7 @@ export default function Dashboard() {
                 </Pressable>
               ))}
             </View>
-            <TextInput value={note} onChangeText={setNote} placeholder="Optional note"
+            <TextInput value={note} onChangeText={setNote} placeholder={tr("Optional note")}
               placeholderTextColor={C.mute} style={s.input} multiline />
             {sheet === 'gunah' && (
               <View style={[s.rowBetween, { marginTop: 4 }]}>
@@ -395,7 +486,7 @@ export default function Dashboard() {
                   trackColor={{ true: C.sage, false: C.line }} thumbColor={istighfar ? C.night : '#fff'} />
               </View>
             )}
-            <Pressable onPress={save} style={s.saveBtn}><Text style={s.saveT}>Save</Text></Pressable>
+            <Pressable onPress={save} style={s.saveBtn}><Text style={s.saveT}>{tr("Save")}</Text></Pressable>
           </View>
         </View>
       </Modal>
@@ -441,6 +532,12 @@ const s = StyleSheet.create({
   chev: { color: C.mute, fontSize: 14, width: 16, textAlign: 'center' },
   opts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 },
   opt: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' },
+  ask: { backgroundColor: C.card, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: C.gold, marginBottom: 12 },
+  askQ: { fontSize: 18, fontWeight: '700', color: C.ink, textAlign: 'center' },
+  askRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  askBtn: { flex: 1, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  askT: { fontSize: 17, fontWeight: '700' },
+  lockNote: { width: '100%', fontSize: 12, color: C.mute, marginBottom: 2 },
   optT: { fontSize: 13, color: C.ink },
   optClear: { paddingHorizontal: 10, paddingVertical: 8 },
   clearT: { fontSize: 13, color: C.mute },

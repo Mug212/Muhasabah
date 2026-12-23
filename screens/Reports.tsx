@@ -8,6 +8,8 @@ import { usePrivacy, mask } from '../lib/privacy';
 import { C } from '../lib/theme';
 import Reflections from './Reflections';
 import QadaSummary from './QadaSummary';
+import { tr } from '../lib/i18n';
+import QuranReport from './QuranReport';
 
 const PERIODS: { key: Period; label: string }[] = [
   { key: 'day', label: 'Day' }, { key: 'week', label: 'Week' },
@@ -59,7 +61,7 @@ export default function Reports() {
     return () => { alive = false; };
   }, [period, start, effEnd]);
 
-  const doPdf = async () => { setBusy(true); try { await exportPdf(rep, label, hide); } finally { setBusy(false); } };
+  const doPdf = async () => { setBusy(true); try { await exportPdf(rep, label, hide, { period, start, end: effEnd }); } finally { setBusy(false); } };
   const doText = () => Share.share({ message: summaryText(rep, label, hide) });
 
   // heatmap days
@@ -76,7 +78,7 @@ export default function Reports() {
   return (
     <View style={{ flex: 1, backgroundColor: C.cream }}>
       <View style={[s.header, { paddingTop: top }]}>
-        <Text style={s.h1}>Reflection</Text>
+        <Text style={s.h1}>{tr("Reflection")}</Text>
         <View style={s.seg}>
           {PERIODS.map(p => (
             <Pressable key={p.key} onPress={() => { setPeriod(p.key); setAnchor(new Date()); }}
@@ -105,7 +107,7 @@ export default function Reports() {
           </View>
 
           <View style={s.card}>
-            <Text style={s.title}>Prayer consistency</Text>
+            <Text style={s.title}>{tr("Prayer consistency")}</Text>
             {perPrayer.map(p => (
               <View key={p.label} style={s.pr}>
                 <Text style={s.prL}>{p.label}</Text>
@@ -118,7 +120,7 @@ export default function Reports() {
 
           {period !== 'day' && (
             <View style={s.card}>
-              <Text style={s.title}>Prayer heatmap</Text>
+              <Text style={s.title}>{tr("Prayer heatmap")}</Text>
               <View style={s.heatWrap}>
                 {cells.map(c => (
                   <View key={c.key} style={[big ? s.cellBig : s.cellSm, { backgroundColor: heat(c.n), opacity: c.future ? 0.35 : 1 }]}>
@@ -149,7 +151,7 @@ export default function Reports() {
 
           {zikrTop.length > 0 && (
             <View style={s.card}>
-              <Text style={s.title}>Zikr</Text>
+              <Text style={s.title}>{tr("Zikr")}</Text>
               {zikrTop.map(z => (
                 <View key={z.name} style={s.rowB}><Text style={s.item}>{z.name}</Text><Text style={s.itemN}>{z.count}</Text></View>
               ))}
@@ -158,14 +160,14 @@ export default function Reports() {
 
           {rep.strongest.length > 0 && (
             <View style={s.card}>
-              <Text style={s.title}>Strongest habits</Text>
+              <Text style={s.title}>{tr("Strongest habits")}</Text>
               {rep.strongest.map((t: string) => <Text key={t} style={s.item}>✦ {t}</Text>)}
             </View>
           )}
 
           {!discreet && rep.recurring.length > 0 && (
             <View style={s.card}>
-              <Text style={s.title}>Worth noticing</Text>
+              <Text style={s.title}>{tr("Worth noticing")}</Text>
               {rep.recurring.map(([n, c]: [string, number]) => (
                 <View key={n} style={s.rowB}><Text style={s.item}>{n}</Text><Text style={s.itemN}>{c}×</Text></View>
               ))}
@@ -173,19 +175,21 @@ export default function Reports() {
             </View>
           )}
 
+          <QuranReport start={start} end={effEnd} />
+
           <QadaSummary start={start} end={effEnd} />
 
           <Reflections start={start} end={effEnd} />
 
           <View style={[s.card, { backgroundColor: C.night2 }]}>
-            <Text style={[s.title, { color: C.gold }]}>Gentle goals</Text>
+            <Text style={[s.title, { color: C.gold }]}>{tr("Gentle goals")}</Text>
             {rep.goals.map((g: string) => <Text key={g} style={s.goal}>✦ {g}</Text>)}
           </View>
 
           <View style={s.card}>
-            <Text style={s.title}>Share</Text>
+            <Text style={s.title}>{tr("Share")}</Text>
             <View style={s.rowB}>
-              <Text style={[s.item, { flex: 1 }]}>Hide awareness when sharing</Text>
+              <Text style={[s.item, { flex: 1 }]}>Hide private notes (awareness, reflections)</Text>
               <Switch value={hide} onValueChange={setHide}
                 trackColor={{ true: C.sage, false: C.line }} thumbColor={hide ? C.night : '#fff'} />
             </View>
@@ -194,7 +198,7 @@ export default function Reports() {
                 <Text style={[s.btnT, { color: C.gold }]}>{busy ? 'Preparing…' : 'Export PDF'}</Text>
               </Pressable>
               <Pressable onPress={doText} style={[s.btn, { backgroundColor: C.goldSoft }]}>
-                <Text style={[s.btnT, { color: C.night }]}>Share summary</Text>
+                <Text style={[s.btnT, { color: C.night }]}>{tr("Share summary")}</Text>
               </Pressable>
             </View>
           </View>

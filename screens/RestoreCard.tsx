@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Modal, TextInput } from 'react-native';
 import { parseBackup, restoreBackup, Parsed } from '../lib/backup';
 import { useKeyboardHeight } from '../lib/useKeyboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUI } from '../lib/ui';
 import { C } from '../lib/theme';
 
 export default function RestoreCard() {
   const kb = useKeyboardHeight();
+  const bottom = useSafeAreaInsets().bottom;
   const bump = useUI(s => s.bump);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -50,7 +52,7 @@ export default function RestoreCard() {
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
         <View style={[s.overlay, { paddingBottom: kb }]}>
           <Pressable style={{ flex: 1 }} onPress={close} />
-          <View style={s.sheet}>
+          <View style={[s.sheet, { paddingBottom: 20 + (kb ? 0 : bottom) }]}>
             <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
               <Text style={s.title}>Restore from backup</Text>
 
