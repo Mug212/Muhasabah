@@ -34,6 +34,18 @@
       "expo-secure-store",
       "expo-sharing",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Muhasabah uses your location to calculate accurate prayer times."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0E3B38"
+        }
+      ],
+      [
         "expo-local-authentication",
         {
           "faceIDPermission": "Allow Muhasabah to use Face ID to unlock the app."

@@ -6,6 +6,8 @@ import { dateKey, rangeFor, shift, labelFor, parseKey } from '../lib/dates';
 import { exportPdf, summaryText } from '../lib/reportExport';
 import { usePrivacy, mask } from '../lib/privacy';
 import { C } from '../lib/theme';
+import Reflections from './Reflections';
+import QadaSummary from './QadaSummary';
 
 const PERIODS: { key: Period; label: string }[] = [
   { key: 'day', label: 'Day' }, { key: 'week', label: 'Week' },
@@ -170,6 +172,10 @@ export default function Reports() {
               <Text style={s.hint}>Awareness is the first step. Tawbah is always open.</Text>
             </View>
           )}
+
+          <QadaSummary start={start} end={effEnd} />
+
+          <Reflections start={start} end={effEnd} />
 
           <View style={[s.card, { backgroundColor: C.night2 }]}>
             <Text style={[s.title, { color: C.gold }]}>Gentle goals</Text>

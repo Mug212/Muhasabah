@@ -7,6 +7,11 @@ import Svg, { Circle, Rect, G } from 'react-native-svg';
 import { getDb, setPrayer } from '../db';
 import { usePrivacy, mask } from '../lib/privacy';
 import { useKeyboardHeight } from '../lib/useKeyboard';
+import { usePrayerTimes } from '../lib/usePrayerTimes';
+import { fmtTime, Key } from '../lib/prayerTimes';
+import NextPrayerCard from './NextPrayerCard';
+import CheckInCard from './CheckInCard';
+import { syncQadaOnStatus } from '../lib/qada';
 
 // ---------- theme ----------
 const C = {
@@ -89,6 +94,7 @@ type ZikrRow = { id: number; name: string; target: number; count: number; arabic
 export default function Dashboard() {
   const { width } = useWindowDimensions();
   const kb = useKeyboardHeight();
+  const pt = usePrayerTimes();
   const { discreet, toggleDiscreet } = usePrivacy();
   const [status, setStatus] = useState<Record<string, string>>({});
   const [zikr, setZikr] = useState<ZikrRow[]>([]);
@@ -143,6 +149,7 @@ export default function Dashboard() {
 
   // prayers
   const choose = async (p: string, st: string) => {
+    const prev = status[p];
     if (st === 'clear') {
       const db = await getDb();
       await db.runAsync('DELETE FROM prayer_log WHERE date=? AND prayer=?', [dateKey(), p]);
@@ -151,6 +158,7 @@ export default function Dashboard() {
       if (st === 'missed') say('Qada is always possible. Pray it when you can.');
       if (st === 'jamaah') say("Jama'ah carries extra reward.");
     }
+    await syncQadaOnStatus(prev, st, p);
     setOpen(null);
     load();
   };
@@ -243,6 +251,10 @@ export default function Dashboard() {
         </View>
 
         <View style={s.body}>
+          <NextPrayerCard pt={pt} />
+
+          <CheckInCard />
+
           {/* ayah */}
           <View style={s.ayah}>
             <Text style={s.ayahAr}>{ayah.ar}</Text>
@@ -284,7 +296,7 @@ export default function Dashboard() {
                     <View style={[s.dot, { backgroundColor: meta?.color ?? C.line }]} />
                     <View style={{ flex: 1 }}>
                       <Text style={s.pEn}>{p.en}</Text>
-                      <Text style={s.pSub}>{meta?.label ?? 'Tap to log'}</Text>
+                      <Text style={s.pSub}>{pt.today ? `${fmtTime(pt.today[p.key as Key])}  ·  ` : ''}{meta?.label ?? 'Tap to log'}</Text>
                     </View>
                     <Text style={s.pAr}>{p.ar}</Text>
                     <Text style={s.chev}>{isOpen ? '▴' : '▾'}</Text>

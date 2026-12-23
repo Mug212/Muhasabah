@@ -1,18 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, StatusBar, AppState } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Notifications from 'expo-notifications';
 import Dashboard from './screens/Dashboard';
 import ZikrManager from './screens/ZikrManager';
 import Reports from './screens/Reports';
+import Qada from './screens/Qada';
 import Settings from './screens/Settings';
 import LockScreen from './screens/LockScreen';
+import CheckIn from './screens/CheckIn';
 import { usePrivacy, hasPin } from './lib/privacy';
+import { useUI } from './lib/ui';
 import { getSetting } from './lib/settings';
+import { syncCheckInReminder } from './lib/checkin';
 import { C } from './lib/theme';
 
 const TABS = [
   { key: 'home', label: 'Home', icon: 'home' },
   { key: 'zikr', label: 'Zikr', icon: 'sparkles' },
+  { key: 'qada', label: 'Qada', icon: 'time' },
   { key: 'reports', label: 'Reports', icon: 'stats-chart' },
   { key: 'settings', label: 'Settings', icon: 'settings' },
 ] as const;
@@ -21,6 +27,7 @@ export default function App() {
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('home');
   const [ready, setReady] = useState(false);
   const { locked, unlock, lock, setDiscreet } = usePrivacy();
+  const openCheckIn = useUI(s => s.openCheckIn);
 
   useEffect(() => {
     (async () => {
@@ -28,6 +35,19 @@ export default function App() {
       if (!(await hasPin())) unlock();
       setReady(true);
     })();
+  }, []);
+
+  // keep the nightly reminder scheduled
+  useEffect(() => { if (ready && !locked) syncCheckInReminder().catch(() => {}); }, [ready, locked]);
+
+  // tapping the check-in notification opens the reflection sheet
+  useEffect(() => {
+    const handle = (r: Notifications.NotificationResponse | null) => {
+      if (r?.notification.request.content.data?.kind === 'checkin') { setTab('home'); openCheckIn(); }
+    };
+    Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(handle);
+    return () => sub.remove();
   }, []);
 
   // lock again after 30s in the background
@@ -52,6 +72,7 @@ export default function App() {
       <View style={{ flex: 1 }}>
         {tab === 'home' && <Dashboard />}
         {tab === 'zikr' && <ZikrManager />}
+        {tab === 'qada' && <Qada />}
         {tab === 'reports' && <Reports />}
         {tab === 'settings' && <Settings />}
       </View>
@@ -66,6 +87,7 @@ export default function App() {
           );
         })}
       </View>
+      <CheckIn />
     </View>
   );
 }

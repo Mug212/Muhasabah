@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, Switch, TextInput, Modal, Share } from 'react-native';
 import { getDb } from '../db';
+import PrayerSettings from './PrayerSettings';
+import CheckInSettings from './CheckInSettings';
+import RestoreCard from './RestoreCard';
+import { TABLES } from '../lib/backup';
 import { useKeyboardHeight } from '../lib/useKeyboard';
 import { usePrivacy, hasPin, setPin, clearPin } from '../lib/privacy';
 import { getSetting, setSetting } from '../lib/settings';
@@ -68,7 +72,7 @@ export default function Settings() {
   const backup = async () => {
     const db = await getDb();
     const out: Record<string, any[]> = {};
-    for (const t of ['prayer_log', 'zikr_item', 'zikr_log', 'category', 'sawaab_log', 'gunah_log', 'setting']) {
+    for (const t of TABLES) {
       out[t] = await db.getAllAsync<any>(`SELECT * FROM ${t}`);
     }
     await Share.share({ title: 'Muhasabah backup', message: JSON.stringify({ app: 'muhasabah', version: 1, data: out }) });
@@ -134,7 +138,13 @@ export default function Settings() {
           <Pressable onPress={backup} style={s.btn}><Text style={s.btnT}>Export backup</Text></Pressable>
         </View>
 
-        <Text style={s.foot}>Muhasabah · v0.1</Text>
+        <RestoreCard />
+
+        <PrayerSettings />
+
+        <CheckInSettings />
+
+        <Text style={s.foot}>Muhasabah · v0.5</Text>
       </ScrollView>
 
       {!!msg && <View style={s.toast}><Text style={s.toastT}>{msg}</Text></View>}

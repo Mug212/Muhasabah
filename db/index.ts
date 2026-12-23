@@ -26,6 +26,15 @@ export async function getDb() {
 async function migrate(d: SQLite.SQLiteDatabase) {
   // v2: custom Arabic text per zikr item
   try { await d.execAsync('ALTER TABLE zikr_item ADD COLUMN arabic TEXT'); } catch {}
+  // v3: evening muhasabah check-ins
+  await d.execAsync(`CREATE TABLE IF NOT EXISTS checkin (
+    date TEXT PRIMARY KEY, rating INTEGER, well TEXT, improve TEXT, intention TEXT, updated_at INTEGER NOT NULL)`);
+  // v4: qada (missed prayers to make up)
+  await d.execAsync(`
+    CREATE TABLE IF NOT EXISTS qada (prayer TEXT PRIMARY KEY, owed INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS qada_log (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL,
+      prayer TEXT NOT NULL, delta INTEGER NOT NULL, source TEXT NOT NULL, at INTEGER NOT NULL);
+    INSERT OR IGNORE INTO qada (prayer, owed) VALUES ('fajr',0),('dhuhr',0),('asr',0),('maghrib',0),('isha',0);`);
   for (const [name, ar] of Object.entries(ZIKR_AR)) {
     await d.runAsync('UPDATE zikr_item SET arabic=? WHERE name=? AND arabic IS NULL', [ar, name]);
   }
