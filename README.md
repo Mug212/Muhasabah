@@ -1,30 +1,36 @@
-# Muhasabah — starter (Expo + TypeScript + SQLite)
+# Muhasabah
 
-## Stack
-- Expo (React Native), expo-router
-- expo-sqlite (local-first) + Zustand for UI state
-- expo-local-authentication (PIN/biometric), expo-notifications (reminders)
-- expo-print + expo-sharing (PDF / share cards)
-- react-native-svg (heatmap, balance chart), adhan (prayer times), Intl Islamic calendar for Hijri
+A private, offline-first app for daily spiritual self-accountability. Track prayers, adhkar and Quran reading, note slip-ups gently, and see your week, month or year in reports you can save as a PDF. Everything stays on your phone.
 
-## Setup
-npx create-expo-app muhasabah -t expo-template-blank-typescript
-npx expo install expo-sqlite expo-local-authentication expo-notifications expo-print expo-sharing react-native-svg
-npm i zustand adhan
-# copy db/, lib/, screens/ into the project
+## Features
 
-## Structure
-app/ (routes: index, track/[type], reports, settings)
-db/schema.sql, db/index.ts
-lib/reportEngine.ts, lib/privacy.ts
-screens/Dashboard.tsx
-components/ PrayerRow, CounterCard, BalanceBar, Heatmap, DiscreetText
+- **Daily check-in:** prayers, adhkar counters and good deeds in a few taps
+- **Prayer times** for your location, with a next-prayer card and reminders
+- **Qada tracker** for missed prayers
+- **Quran reader** with reading progress and reports
+- **Reflections:** a private journal
+- **Reports:** day, week, month and year summaries with a heatmap, exported as PDF or a share card
+- **Privacy:** PIN or fingerprint lock, a discreet mode, and no account or server. Data lives in SQLite on the device, with backup and restore.
+- **7 languages:** English, Urdu, Hindi, Arabic, Bengali, Indonesian and Turkish
+- **In-app updates:** the app checks for new builds and shows what changed
 
-## Wireframes (text)
-Home:   greeting + date (Hijri/Greg toggle) | Prayer row (5 chips) | Zikr cards | Sawaab quick-add | Gentle "reflect" card | [Discreet] 
-Track:  list of entries + "+" sheet (category, note, istighfar toggle)
-Reports: tabs Day/Week/Month/Year -> summary, heatmap, balance bar, goals -> [PDF] [Share card] (toggle: hide Gunah)
-Settings: Lock, Discreet mode, Categories, Reminders, Export/Backup
+## Built with
 
-## Tone rules
-Soft palette (sage, sand, indigo). Never red. Slip-ups use "Awareness" wording; the recovery action ("Made istighfar") is always one tap away.
+Expo (React Native) and TypeScript, expo-sqlite for local storage, Zustand for state, react-native-svg for charts, adhan for prayer times, expo-local-authentication, expo-notifications and expo-print.
+
+## Run it locally
+
+You need [Node.js](https://nodejs.org) 18 or newer and the Expo Go app on your phone.
+
+```sh
+git clone https://github.com/Mug212/Muhasabah.git
+cd Muhasabah
+npm install
+npx expo start
+```
+
+Scan the QR code with Expo Go.
+
+## Design notes
+
+Soft colours only (sage, sand, indigo), never red. Slip-ups are called "Awareness", and the recovery action is always one tap away.
