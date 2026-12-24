@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import schema from './schema';
 
-let db: SQLite.SQLiteDatabase;
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 const ZIKR_AR: Record<string, string> = {
   'Morning adhkar': 'أذكار الصباح',
@@ -13,14 +13,19 @@ const ZIKR_AR: Record<string, string> = {
   Durood: 'اللّٰهُمَّ صَلِّ وَسَلِّمْ عَلَىٰ نَبِيِّنَا مُحَمَّد',
 };
 
-export async function getDb() {
-  if (!db) {
-    db = await SQLite.openDatabaseAsync('muhasabah.db');
-    await db.execAsync(schema);
-    await migrate(db);
-    await seed(db);
+// One shared setup: everything that starts at the same moment waits for the same promise,
+// so a brand-new install never sets up the database twice at once.
+export function getDb() {
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const d = await SQLite.openDatabaseAsync('muhasabah.db');
+      await d.execAsync(schema);
+      await migrate(d);
+      await seed(d);
+      return d;
+    })().catch(e => { dbPromise = null; throw e; });
   }
-  return db;
+  return dbPromise;
 }
 
 async function migrate(d: SQLite.SQLiteDatabase) {

@@ -46,8 +46,10 @@ function Main() {
 
   useEffect(() => {
     (async () => {
-      setDiscreet((await getSetting('discreet', '0')) === '1');
-      if (!(await hasPin())) unlock();
+      try { setDiscreet((await getSetting('discreet', '0')) === '1'); } catch {}
+      let pin = false;
+      try { pin = await hasPin(); } catch {}
+      if (!pin) unlock();
       setReady(true);
     })();
   }, []);
