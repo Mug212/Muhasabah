@@ -170,7 +170,7 @@ export default function Settings() {
           <Text style={s.aboutT}>Muhasabah  ·  v{installedVersion()}</Text>
           <Text style={s.aboutS}>{OWNER_LINE}</Text>
           <Text style={[s.aboutS, { color: C.night }]} onPress={() => Linking.openURL(`mailto:${OWNER.email}`)}>{OWNER.email}</Text>
-          <Text style={[s.aboutS, { color: C.night, textDecorationLine: 'underline' }]} onPress={() => Linking.openURL(OWNER.portfolio)}>Portfolio  ·  mug212.github.io/Portfolio</Text>
+          <Text style={[s.aboutS, { color: C.night, textDecorationLine: 'underline' }]} onPress={() => Linking.openURL(OWNER.portfolio)}>Portfolio</Text>
         </View>
       </ScrollView>
 
